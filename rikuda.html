@@ -1,0 +1,766 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>RIKUDA AI</title>
+    
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/styles/github-dark.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/highlight.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/languages/python.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlightjs-line-numbers.js/2.8.0/highlightjs-line-numbers.min.js"></script>
+
+    <script src="https://unpkg.com/feather-icons"></script>
+
+    <style>
+        :root {
+            --bg-dark: #02060a; 
+            --bg-sidebar: rgba(11, 23, 34, 0.95);
+            --bg-chat: #02060a;
+            --accent: #00e5ff; 
+            --accent-glow: rgba(0, 229, 255, 0.4);
+            --user-msg: linear-gradient(135deg, #005f73 0%, #0077b6 100%); 
+            --ai-msg: #0d1a29; 
+            --border: rgba(0, 229, 255, 0.15);
+            --text: #e0f7fa; 
+            --text-dim: #80deea;
+            --font-main: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            --font-code: 'Consolas', 'Monaco', 'Courier New', monospace;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: var(--font-main);
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background-color: var(--bg-dark);
+            color: var(--text);
+            height: 100dvh; 
+            display: flex;
+            overflow: hidden;
+        }
+
+        #sidebar-overlay {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.8);
+            z-index: 900;
+            backdrop-filter: blur(5px);
+        }
+
+        #sidebar {
+            width: 280px;
+            background: var(--bg-sidebar);
+            border-right: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.1);
+            z-index: 1000;
+            backdrop-filter: blur(15px);
+            flex-shrink: 0;
+        }
+
+        #sidebar-header {
+            padding: 12px 15px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .logo {
+            font-size: 18px;
+            font-weight: 900;
+            color: var(--accent);
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            text-shadow: 0 0 15px var(--accent-glow);
+        }
+
+        #new-chat-btn {
+            background: none;
+            border: 1px solid var(--border);
+            color: var(--accent);
+            padding: 6px 10px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: 0.3s;
+            font-size: 14px;
+        }
+
+        #new-chat-btn:hover { background: var(--accent); color: #000; box-shadow: 0 0 10px var(--accent-glow); }
+
+        #chat-list {
+            flex: 1;
+            overflow-y: auto;
+            padding: 8px;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .chat-item {
+            padding: 10px 12px;
+            border-radius: 8px;
+            background: rgba(0, 229, 255, 0.02);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border: 1px solid transparent;
+            transition: 0.2s;
+        }
+
+        .chat-item:hover { background: rgba(0, 229, 255, 0.06); border-color: var(--border); }
+        .chat-item.active { background: rgba(0, 229, 255, 0.1); border-color: var(--accent); box-shadow: inset 0 0 8px rgba(0,229,255,0.1); }
+
+        .chat-item-title {
+            font-size: 13px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 80%;
+            color: var(--text-dim);
+        }
+
+        .chat-item.active .chat-item-title { color: white; font-weight: 600; }
+
+        .delete-btn { font-size: 14px; opacity: 0.2; cursor: pointer; transition: 0.2s; color: white; }
+        .delete-btn:hover { opacity: 1; color: #ff4d4d; }
+
+        #main-app {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            background: radial-gradient(circle at 50% 10%, #0a1f2e, #04090f);
+            height: 100%;
+            position: relative;
+        }
+
+        header {
+            padding: 12px 20px;
+            display: flex;
+            align-items: center;
+            background: rgba(4, 9, 15, 0.8);
+            backdrop-filter: blur(10px);
+            border-bottom: 1px solid var(--border);
+            z-index: 10;
+        }
+
+        #menu-toggle {
+            display: none;
+            background: none;
+            border: 1px solid var(--border);
+            color: var(--accent);
+            padding: 6px 10px;
+            border-radius: 6px;
+            margin-right: 12px;
+            cursor: pointer;
+            font-size: 16px;
+        }
+
+        #current-chat-name {
+            flex: 1;
+            font-weight: 600; 
+            color: var(--text-dim); 
+            font-size: 14px;
+        }
+
+        #chat-box {
+            flex: 1;
+            padding: 15px 5%;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            scroll-behavior: smooth;
+        }
+
+        .msg-container {
+            display: flex;
+            width: 100%;
+            animation: msgAppear 0.3s ease-out forwards;
+            opacity: 0;
+            transform: translateY(10px);
+        }
+
+        @keyframes msgAppear { to { opacity: 1; transform: translateY(0); } }
+
+        .user-container { justify-content: flex-end; }
+        .ai-container { justify-content: flex-start; }
+
+        .message {
+            max-width: 85%;
+            padding: 10px 15px;
+            border-radius: 14px;
+            font-size: 14px;
+            line-height: 1.5;
+            position: relative;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+            word-wrap: break-word;
+        }
+
+        .user-msg { background: var(--user-msg); color: white; border-bottom-right-radius: 4px; }
+        .ai-msg { background: var(--ai-msg); border: 1px solid var(--border); border-bottom-left-radius: 4px; color: var(--text); }
+
+        .generated-image, .vision-thumbnail {
+            max-width: 100%;
+            border-radius: 8px;
+            margin-top: 8px;
+            border: 2px solid var(--accent);
+            box-shadow: 0 0 15px var(--accent-glow);
+            transition: 0.3s;
+            cursor: pointer;
+        }
+        .generated-image:hover, .vision-thumbnail:hover { transform: scale(1.02); }
+        .vision-thumbnail { max-width: 120px; } 
+        .file-attachment-label { font-size: 11px; color: var(--accent); margin-top: 5px; display: block; background: rgba(0, 229, 255, 0.1); padding: 4px 8px; border-radius: 4px; border: 1px solid var(--border); width: fit-content; }
+
+        pre {
+            background: #0d1117 !important;
+            padding: 10px;
+            border-radius: 8px;
+            margin: 8px 0;
+            overflow-x: auto;
+            border: 1px solid var(--border);
+            font-family: var(--font-code);
+            font-size: 12px;
+            position: relative;
+        }
+
+        code { font-family: inherit; font-size: inherit; background: transparent; padding: 0; color: inherit; }
+
+        .hljs-ln-numbers {
+            user-select: none; text-align: center; color: #384d63; border-right: 1px solid #1a2e3e; vertical-align: top; padding-right: 8px !important;
+        }
+        .hljs-ln-code { padding-left: 8px !important; }
+
+        .copy-code-btn {
+            position: absolute; top: 4px; right: 4px; background: #112233; border: 1px solid var(--border);
+            color: var(--text-dim); font-size: 10px; padding: 3px 6px; border-radius: 4px; cursor: pointer; opacity: 0.3; transition: 0.3s; z-index: 5;
+        }
+        pre:hover .copy-code-btn { opacity: 1; }
+        .copy-code-btn:hover { background: var(--accent); color: #000; border-color: var(--accent); }
+
+        #input-container { padding: 10px 5%; background: transparent; z-index: 20; position: relative; }
+
+        /* Панель превью вложений (как в Gemini/ChatGPT) */
+        #attachment-preview {
+            display: none;
+            position: absolute;
+            bottom: calc(100% - 15px);
+            left: 6%;
+            background: var(--bg-sidebar);
+            padding: 8px 12px;
+            border-radius: 12px;
+            border: 1px solid var(--border);
+            align-items: center;
+            gap: 12px;
+            box-shadow: 0 -5px 20px rgba(0,0,0,0.4);
+            z-index: 10;
+            backdrop-filter: blur(10px);
+        }
+        #attachment-preview.visible { display: flex; animation: slideUp 0.2s ease-out; }
+        @keyframes slideUp { from { transform: translateY(10px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+        
+        #preview-img { max-height: 50px; max-width: 50px; border-radius: 6px; object-fit: cover; display: none; }
+        #preview-file-icon { display: none; color: var(--accent); }
+        #preview-file-info { font-size: 13px; color: var(--text); max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        
+        #remove-attachment-btn { 
+            background: rgba(255, 77, 77, 0.1); border: 1px solid rgba(255, 77, 77, 0.3); color: #ff4d4d; 
+            border-radius: 50%; width: 22px; height: 22px; cursor: pointer; display: flex; align-items: center; justify-content: center; 
+            font-size: 12px; transition: 0.2s; margin-left: auto;
+        }
+        #remove-attachment-btn:hover { background: #ff4d4d; color: white; }
+
+        .input-wrapper {
+            background: rgba(9, 21, 34, 0.85); border: 1px solid var(--border); border-radius: 16px;
+            display: flex; align-items: flex-end; padding: 5px 10px; backdrop-filter: blur(10px); box-shadow: 0 0 20px rgba(0, 229, 255, 0.05); transition: 0.3s; gap: 6px;
+            position: relative;
+            z-index: 20;
+        }
+        .input-wrapper:focus-within { border-color: var(--accent); box-shadow: 0 0 15px var(--accent-glow); }
+
+        .icon-btn {
+            background: none; border: none; color: var(--text-dim); font-size: 16px; cursor: pointer; padding: 6px;
+            border-radius: 50%; transition: 0.3s; display: flex; align-items: center; justify-content: center; margin-bottom: 2px; flex-shrink: 0;
+        }
+        .icon-btn:hover { color: var(--accent); background: rgba(0, 229, 255, 0.05); }
+
+        #mic-btn.recording { color: #ff3366; animation: pulseRecord 1.5s infinite; }
+
+        @keyframes pulseRecord {
+            0% { transform: scale(1); text-shadow: 0 0 0px rgba(255, 51, 102, 0); }
+            50% { transform: scale(1.1); text-shadow: 0 0 10px rgba(255, 51, 102, 0.8); }
+            100% { transform: scale(1); text-shadow: 0 0 0px rgba(255, 51, 102, 0); }
+        }
+
+        #user-input {
+            flex: 1; background: none; border: none; color: white; padding: 8px 4px; font-size: 14px; outline: none; resize: none; max-height: 100px; font-family: var(--font-main);
+        }
+        #user-input::placeholder { color: #3a5a73; }
+
+        #send-btn {
+            background: var(--accent); border: none; color: #000; width: 32px; height: 32px; border-radius: 10px; cursor: pointer;
+            margin-bottom: 3px; display: flex; align-items: center; justify-content: center; transition: 0.2s; font-size: 14px; box-shadow: 0 0 10px var(--accent-glow); flex-shrink: 0;
+        }
+        #send-btn:hover { transform: translateY(-2px) scale(1.05); background: #33ffff; }
+
+        #arc-reactor-wrapper {
+            position: absolute; bottom: 15px; right: 2%; width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; opacity: 0.1; transition: opacity 0.5s; pointer-events: none;
+        }
+        #input-container:focus-within #arc-reactor-wrapper { opacity: 0.3; }
+        #arc-reactor-svg { width: 100%; height: 100%; fill: #0088cc; transition: filter 0.5s, fill 0.5s; }
+
+        .typing-indicator { display: flex; gap: 4px; padding: 4px; }
+        .dot { width: 5px; height: 5px; background: var(--accent); border-radius: 50%; animation: blink 1.4s infinite; }
+        .dot:nth-child(2) { animation-delay: 0.2s; }
+        .dot:nth-child(3) { animation-delay: 0.4s; }
+        @keyframes blink { 0%, 80%, 100% { opacity: 0.2; } 40% { opacity: 1; box-shadow: 0 0 6px var(--accent); } }
+
+        #arc-reactor-wrapper.processing { opacity: 1 !important; }
+        #arc-reactor-wrapper.processing #arc-reactor-svg { animation: arcRotate 2s linear infinite; filter: drop-shadow(0 0 10px var(--accent)) drop-shadow(0 0 2px var(--accent)); fill: var(--accent); }
+        @keyframes arcRotate { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
+        @media (max-width: 768px) {
+            #sidebar { position: fixed; left: 0; top: 0; bottom: 0; transform: translateX(-100%); }
+            #sidebar.open { transform: translateX(0); }
+            #sidebar-overlay.visible { display: block; }
+            #menu-toggle { display: block; }
+            
+            #chat-box { padding: 10px; gap: 10px; }
+            #input-container { padding: 8px; }
+            #attachment-preview { left: 10px; bottom: calc(100% - 10px); }
+            .message { max-width: 95%; font-size: 13px; padding: 10px 12px; }
+            header { padding: 10px 12px; }
+            
+            #arc-reactor-wrapper { display: none !important; }
+        }
+    </style>
+</head>
+<body>
+
+    <aside id="sidebar">
+        <div id="sidebar-header">
+            <div class="logo">RIKUDA AI</div>
+            <button id="new-chat-btn" onclick="createNewChat()">+</button>
+        </div>
+        <div id="chat-list"></div>
+    </aside>
+
+    <div id="sidebar-overlay" onclick="toggleSidebar()"></div>
+
+    <main id="main-app">
+        <header>
+            <button id="menu-toggle" onclick="toggleSidebar()">☰</button>
+            <div id="current-chat-name">Новый анализ</div>
+        </header>
+
+        <div id="chat-box"></div>
+
+        <input type="file" id="file-input" accept="image/*, text/plain, .js, .html, .css, .json, .py, .cpp, .csv" style="display: none;">
+
+        <div id="input-container">
+            <div id="attachment-preview">
+                <img id="preview-img" src="" alt="preview">
+                <i id="preview-file-icon" data-feather="file-text"></i>
+                <div id="preview-file-info"></div>
+                <button id="remove-attachment-btn" onclick="removeAttachment()" title="Удалить вложение">✕</button>
+            </div>
+
+            <div class="input-wrapper">
+                <button id="upload-btn" class="icon-btn" onclick="triggerFileInput()" title="Прикрепить изображение или файл">
+                    <i data-feather="paperclip" style="width: 16px; height: 16px;"></i>
+                </button>
+                <textarea id="user-input" placeholder="Задайте вопрос или загрузите фото задач..." rows="1" oninput="autoHeight(this)"></textarea>
+                <button id="mic-btn" class="icon-btn" onclick="toggleRecording()" title="Голосовой ввод">
+                    <i data-feather="mic" style="width: 16px; height: 16px;"></i>
+                </button>
+                <button id="send-btn" onclick="handleSend()" title="Выполнить">
+                    <i data-feather="send" style="width: 16px; height: 16px;"></i>
+                </button>
+            </div>
+            
+            <div id="arc-reactor-wrapper">
+                <svg id="arc-reactor-svg" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+                    <circle cx="50" cy="50" r="45" fill="none" stroke-width="4"/>
+                    <circle cx="50" cy="50" r="35" fill="none" stroke-width="8" stroke-dasharray="25 15"/>
+                    <circle cx="50" cy="50" r="28" fill="none" stroke-width="4" stroke-dasharray="10 8"/>
+                    <circle cx="50" cy="50" r="20"/>
+                    <circle cx="50" cy="50" r="10" fill="#e0f7fa" filter="blur(2px)"/>
+                </svg>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        const API_KEY = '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';
+        const API_URL = 'https://openrouter.ai/api/v1/chat/completions';
+
+        let chats = JSON.parse(localStorage.getItem('rikuda_ai_v8')) || [];
+        let currentChatId = null;
+        
+        // Состояние вложений
+        let isImageAttached = false;
+        let attachedImageBase64 = null;
+        let attachedTextContent = null;
+        let attachedFileName = null;
+
+        const chatBox = document.getElementById('chat-box');
+        const chatList = document.getElementById('chat-list');
+        const userInput = document.getElementById('user-input');
+        const currentChatNameDisplay = document.getElementById('current-chat-name');
+        const fileInput = document.getElementById('file-input');
+        const uploadBtn = document.getElementById('upload-btn');
+        const arcReactor = document.getElementById('arc-reactor-wrapper');
+        const attachmentPreview = document.getElementById('attachment-preview');
+        const previewImg = document.getElementById('preview-img');
+        const previewFileIcon = document.getElementById('preview-file-icon');
+        const previewFileInfo = document.getElementById('preview-file-info');
+
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        let audioCtx;
+
+        function initAudio() {
+            if (!audioCtx) audioCtx = new AudioContext();
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+        }
+
+        document.body.addEventListener('click', initAudio, { once: true });
+        document.body.addEventListener('touchstart', initAudio, { once: true });
+
+        function playSfxClick() {
+            if (!audioCtx) return;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'sine'; osc.frequency.setValueAtTime(1500, audioCtx.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(800, audioCtx.currentTime + 0.05);
+            gain.gain.setValueAtTime(0.05, audioCtx.currentTime); gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.05);
+            osc.connect(gain); gain.connect(audioCtx.destination); osc.start(); osc.stop(audioCtx.currentTime + 0.05);
+        }
+
+        function playSfxSend() {
+            if (!audioCtx) return;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'sine'; osc.frequency.setValueAtTime(400, audioCtx.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(1200, audioCtx.currentTime + 0.15);
+            gain.gain.setValueAtTime(0.1, audioCtx.currentTime); gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.15);
+            osc.connect(gain); gain.connect(audioCtx.destination); osc.start(); osc.stop(audioCtx.currentTime + 0.15);
+        }
+
+        function playSfxError() {
+            if (!audioCtx) return;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'sawtooth'; osc.frequency.setValueAtTime(150, audioCtx.currentTime);
+            gain.gain.setValueAtTime(0.1, audioCtx.currentTime); gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.3);
+            osc.connect(gain); gain.connect(audioCtx.destination); osc.start(); osc.stop(audioCtx.currentTime + 0.3);
+        }
+
+        window.onload = () => { 
+            feather.replace(); 
+            renderChatList(); 
+            if (chats.length > 0) {
+                loadChat(chats[0].id);
+            } else {
+                createNewChat();
+            }
+            document.querySelectorAll('button').forEach(btn => btn.addEventListener('click', () => { initAudio(); playSfxClick(); }));
+        };
+
+        let recognition = null;
+        let isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+
+        if (window.SpeechRecognition || window.webkitSpeechRecognition) {
+            recognition = new (window.SpeechRecognition || window.webkitSpeechRecognition)();
+            recognition.lang = 'ru-RU'; recognition.continuous = !isMobile; recognition.interimResults = false; recognition.maxAlternatives = 1;
+            recognition.onstart = () => { document.getElementById('mic-btn').classList.add('recording'); };
+            recognition.onend = () => { document.getElementById('mic-btn').classList.remove('recording'); };
+            recognition.onresult = (event) => { userInput.value = event.results[event.results.length - 1][0].transcript; setTimeout(handleSend, 500); };
+            recognition.onerror = () => { playSfxError(); };
+        }
+
+        function toggleRecording() {
+            initAudio();
+            if (!recognition) { playSfxError(); alert("Голосовой ввод не поддерживается."); return; }
+            if (document.getElementById('mic-btn').classList.contains('recording')) recognition.stop();
+            else recognition.start();
+        }
+
+        function triggerFileInput() { fileInput.click(); }
+
+        fileInput.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            removeAttachment(); // Очищаем предыдущее
+
+            if (file.type.startsWith('image/')) {
+                const reader = new FileReader();
+                reader.onload = (event) => {
+                    attachedImageBase64 = event.target.result;
+                    isImageAttached = true;
+                    attachedFileName = file.name;
+                    
+                    previewImg.src = attachedImageBase64;
+                    previewImg.style.display = 'block';
+                    previewFileIcon.style.display = 'none';
+                    previewFileInfo.textContent = "Изображение прикреплено";
+                    
+                    attachmentPreview.classList.add('visible');
+                    uploadBtn.style.color = "var(--accent)"; 
+                };
+                reader.readAsDataURL(file);
+            } else {
+                // Пытаемся прочитать как текст (скрипты, json, txt)
+                const reader = new FileReader();
+                reader.onload = (event) => {
+                    attachedTextContent = event.target.result;
+                    attachedFileName = file.name;
+                    
+                    previewImg.style.display = 'none';
+                    previewFileIcon.style.display = 'block';
+                    previewFileInfo.textContent = file.name;
+                    
+                    attachmentPreview.classList.add('visible');
+                    uploadBtn.style.color = "var(--accent)";
+                };
+                reader.readAsText(file);
+            }
+        });
+
+        function removeAttachment() {
+            isImageAttached = false;
+            attachedImageBase64 = null;
+            attachedTextContent = null;
+            attachedFileName = null;
+            fileInput.value = '';
+            uploadBtn.style.color = "var(--text-dim)";
+            attachmentPreview.classList.remove('visible');
+        }
+
+        function toggleSidebar() {
+            document.getElementById('sidebar').classList.toggle('open');
+            document.getElementById('sidebar-overlay').classList.toggle('visible');
+        }
+
+        function autoHeight(el) {
+            el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px';
+            if (el.value === '') el.style.height = 'auto';
+        }
+
+        function renderChatList() {
+            chatList.innerHTML = '';
+            chats.forEach(chat => {
+                const item = document.createElement('div');
+                item.className = `chat-item ${chat.id === currentChatId ? 'active' : ''}`;
+                item.onclick = () => { playSfxClick(); loadChat(chat.id); };
+                item.innerHTML = `<div class="chat-item-title">${chat.title}</div><div class="delete-btn" onclick="deleteChat(event, '${chat.id}')">✕</div>`;
+                chatList.appendChild(item);
+            });
+        }
+
+        function createNewChat() {
+            currentChatId = null;
+            chatBox.innerHTML = ''; // Убрано стартовое приветствие
+            currentChatNameDisplay.textContent = "Новый анализ";
+            if(window.innerWidth <= 768) document.getElementById('sidebar').classList.remove('open'), document.getElementById('sidebar-overlay').classList.remove('visible');
+            renderChatList();
+        }
+
+        function loadChat(id) {
+            currentChatId = id;
+            const chat = chats.find(c => c.id === id);
+            chatBox.innerHTML = '';
+            chat.messages.forEach(m => addMessageToDom(m.content, m.role === 'user' ? 'user' : 'ai', false, m.hasImage, m.imageBase64, m.fileName));
+            currentChatNameDisplay.textContent = chat.title;
+            renderChatList();
+            if(window.innerWidth <= 768) toggleSidebar();
+        }
+
+        function deleteChat(e, id) {
+            e.stopPropagation();
+            chats = chats.filter(c => c.id !== id);
+            localStorage.setItem('rikuda_ai_v8', JSON.stringify(chats));
+            if(chats.length > 0) loadChat(chats[0].id); else createNewChat();
+        }
+
+        function addMessageToDom(text, role, animate = true, userHadImage = false, imageBase64 = null, fileName = null) {
+            const container = document.createElement('div');
+            container.className = `msg-container ${role === 'user' ? 'user-container' : 'ai-container'}`;
+            if (!animate) container.style.animation = 'none', container.style.opacity = '1', container.style.transform = 'none';
+            
+            const msgDiv = document.createElement('div');
+            msgDiv.className = `message ${role === 'user' ? 'user-msg' : 'ai-msg'}`;
+            
+            if (role === 'ai') {
+                if (text.startsWith('__IMAGE_GEN__:')) {
+                    const promptForImage = text.replace('__IMAGE_GEN__:', '').trim();
+                    const imageUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(promptForImage)}`;
+                    msgDiv.innerHTML = `Диагностика визуализации: <i>${promptForImage}</i><br><img src="${imageUrl}" class="generated-image" onclick="window.open('${imageUrl}', '_blank')">`;
+                } else {
+                    msgDiv.innerHTML = formatAiResponse(text);
+                }
+            } else {
+                // Формируем сообщение пользователя. Если был прикреплен текстовый файл, показываем метку
+                let displayText = text;
+                if (fileName && !userHadImage) {
+                     displayText = text.split(`\n\n--- Содержимое файла`)[0]; // Показываем только запрос, скрываем портянку текста в UI
+                     msgDiv.textContent = displayText || "Анализ файла...";
+                     msgDiv.innerHTML += `<span class="file-attachment-label"><i data-feather="file" style="width:10px;height:10px;"></i> ${fileName}</span>`;
+                } else {
+                     msgDiv.textContent = displayText;
+                }
+
+                if (userHadImage && imageBase64) {
+                    const img = document.createElement('img');
+                    img.src = imageBase64;
+                    img.className = 'vision-thumbnail';
+                    msgDiv.appendChild(document.createElement('br'));
+                    msgDiv.appendChild(img);
+                }
+            }
+            
+            container.appendChild(msgDiv);
+            chatBox.appendChild(container);
+            chatBox.scrollTop = chatBox.scrollHeight;
+            
+            if (role === 'ai') {
+                msgDiv.querySelectorAll('pre code').forEach((block) => {
+                    hljs.highlightElement(block); hljs.lineNumbersBlock(block);
+                    const copyBtn = document.createElement('button'); copyBtn.textContent = "Скопировать"; copyBtn.className = "copy-code-btn";
+                    copyBtn.onclick = () => copyCodeContents(block); block.parentElement.appendChild(copyBtn);
+                });
+            }
+            if(animate) feather.replace();
+        }
+
+        function formatAiResponse(text) {
+            let formatted = text.replace(/```([\s\S]*?)```/g, '<pre><code>$1</code></pre>');
+            formatted = formatted.replace(/`([^`]+)`/g, '<code>$1</code>');
+            formatted = formatted.replace(/\n/g, '<br>');
+            return formatted;
+        }
+
+        async function copyCodeContents(block) {
+            let codeText = '';
+            if(block.classList.contains('hljs-ln')) block.querySelectorAll('.hljs-ln-code').forEach(line => codeText += line.innerText + '\n');
+            else codeText = block.innerText;
+            try { await navigator.clipboard.writeText(codeText.trim()); playSfxClick(); } catch (err) { playSfxError(); }
+        }
+
+        async function handleSend() {
+            let text = userInput.value.trim();
+            if(!text && !isImageAttached && !attachedTextContent) return;
+
+            initAudio(); 
+
+            // Если прикреплен текстовый файл, добавляем его содержимое в конец запроса невидимо для UI
+            let fullTextForAi = text;
+            if (attachedTextContent) {
+                fullTextForAi += `\n\n--- Содержимое файла ${attachedFileName} ---\n${attachedTextContent}`;
+            }
+
+            if(!currentChatId) {
+                currentChatId = Date.now().toString();
+                chats.unshift({ id: currentChatId, title: text.substring(0, 25) || attachedFileName || "Анализ данных", messages: [] });
+                currentChatNameDisplay.textContent = text.substring(0, 25) || "Анализ данных";
+            }
+
+            const currentImage = attachedImageBase64; 
+            const currentFileName = attachedFileName;
+
+            // Отображаем в UI (скрывая портянку текста файла)
+            addMessageToDom(fullTextForAi, 'user', true, isImageAttached, currentImage, currentFileName);
+            
+            const chat = chats.find(c => c.id === currentChatId);
+            chat.messages.push({ 
+                role: 'user', 
+                content: fullTextForAi, 
+                hasImage: isImageAttached, 
+                imageBase64: currentImage,
+                fileName: currentFileName 
+            });
+            
+            userInput.value = '';
+            autoHeight(userInput);
+            removeAttachment(); // Очищаем UI вложений
+
+            playSfxSend();
+            arcReactor.classList.add('processing');
+
+            const typing = document.createElement('div'); typing.id = 'typing'; typing.className = 'ai-container msg-container';
+            typing.innerHTML = '<div class="message ai-msg"><div class="typing-indicator"><div class="dot"></div><div class="dot"></div><div class="dot"></div></div></div>';
+            chatBox.appendChild(typing); chatBox.scrollTop = chatBox.scrollHeight;
+
+            const systemPrompt = `Ты - RIKUDA, передовой ИИ-ассистент Сэра (программиста и геймдизайнера). 
+            Твоя цель - давать точные, технические ответы. Если Сэр прикрепляет изображения с задачами, математикой или кодом, ты должен проанализировать фото и выдать точные ответы и решения. 
+            Если просят нарисовать что-то: формат ответа СТРОГО: __IMAGE_GEN__: [детальный промт на английском].
+            Отвечай четко, без воды.`;
+
+            let messagesPayload = [{"role": "system", "content": systemPrompt}];
+            
+            // Формируем историю для API, включая текущую картинку, если она есть
+            chat.messages.forEach(m => {
+                if (m.role === 'user') {
+                    if (m.hasImage && m.imageBase64) {
+                        messagesPayload.push({
+                            "role": "user",
+                            "content": [
+                                { "type": "text", "text": m.content || "Проанализируй это изображение и реши задачи, если они есть." },
+                                { "type": "image_url", "image_url": { "url": m.imageBase64 } }
+                            ]
+                        });
+                    } else {
+                        messagesPayload.push({ "role": "user", "content": m.content });
+                    }
+                } else {
+                    messagesPayload.push({ "role": "assistant", "content": m.content });
+                }
+            });
+
+            try {
+                const response = await fetch(API_URL, {
+                    method: 'POST',
+                    headers: { 'Authorization': `Bearer ${API_KEY}`, 'Content-Type': 'application/json', 'X-Title': 'RIKUDA AI' },
+                    body: JSON.stringify({ model: "google/gemini-2.0-flash-001", messages: messagesPayload, temperature: 0.3 })
+                });
+
+                const data = await response.json();
+                if(document.getElementById('typing')) document.getElementById('typing').remove();
+
+                if (data.choices && data.choices[0].message) {
+                    const aiResponse = data.choices[0].message.content;
+                    addMessageToDom(aiResponse, 'ai', true);
+                    chat.messages.push({ role: 'assistant', content: aiResponse });
+                    playSfxClick(); 
+                } else {
+                    addMessageToDom("Произошел сбой нейросети при анализе, сэр.", 'ai');
+                    playSfxError();
+                }
+                
+                localStorage.setItem('rikuda_ai_v8', JSON.stringify(chats));
+                renderChatList();
+            } catch (err) {
+                if(document.getElementById('typing')) document.getElementById('typing').remove();
+                addMessageToDom("Ошибка сети, сэр. Проверьте канал связи.", 'ai');
+                playSfxError();
+            } finally {
+                arcReactor.classList.remove('processing');
+            }
+        }
+
+        userInput.addEventListener('keydown', (e) => {
+            if(e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSend(); }
+        });
+    </script>
+</body>
+</html>
